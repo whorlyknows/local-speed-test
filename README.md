@@ -48,3 +48,4 @@ python main.py
 ## Notes
 
 Results can vary depending on your internet connection, the time of day, and the public test service being used.
+Usage on copilot: i used it to push to github and write part of the readme file
