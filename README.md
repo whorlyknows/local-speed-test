@@ -1,6 +1,6 @@
-﻿# Speed Test
+﻿# local internet speed test
 
-A simple desktop app for checking your internet connection. It measures ping, download speed, and upload speed from your computer.
+A simple desktop app for checking your internet connection. It measures ping, download speed, and upload speed from your computer. So you no longer have to go online in order to check your speed.
 
 ## What it does
 
