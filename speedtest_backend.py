@@ -1,6 +1,54 @@
-﻿import requests
-import time
 import threading
+import time
+import urllib.request
+import urllib.error
+
+
+class _SimpleHttpResponse:
+    def __init__(self, response):
+        self._response = response
+        self.status_code = response.getcode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+
+    def close(self):
+        if self._response is not None:
+            self._response.close()
+            self._response = None
+
+    def read(self):
+        if self._response is None:
+            return b""
+        return self._response.read()
+
+    def iter_content(self, chunk_size=65536):
+        if self._response is None:
+            return
+        while True:
+            chunk = self._response.read(chunk_size)
+            if not chunk:
+                break
+            yield chunk
+
+
+class _SimpleHttpSession:
+    def __init__(self):
+        self.headers = {"User-Agent": "SpeedTestApp/1.0"}
+
+    def get(self, url, timeout=30, stream=False):
+        request = urllib.request.Request(url, headers=self.headers)
+        response = urllib.request.urlopen(request, timeout=timeout)
+        return _SimpleHttpResponse(response)
+
+    def post(self, url, data=None, timeout=30):
+        request_data = data if data is not None else b""
+        request = urllib.request.Request(url, data=request_data, headers=self.headers, method="POST")
+        response = urllib.request.urlopen(request, timeout=timeout)
+        return _SimpleHttpResponse(response)
 
 
 class SpeedTestBackend:
@@ -16,10 +64,7 @@ class SpeedTestBackend:
 
     def _get_session(self):
         if self._session is None:
-            self._session = requests.Session()
-            self._session.headers.update({
-                "User-Agent": "SpeedTestApp/1.0"
-            })
+            self._session = _SimpleHttpSession()
         return self._session
 
     def get_config(self):
@@ -47,9 +92,10 @@ class SpeedTestBackend:
         for _ in range(5):
             try:
                 start = time.perf_counter()
-                r = session.get(url, timeout=3)
-                if r.status_code == 200:
+                response = session.get(url, timeout=3)
+                if response.status_code == 200:
                     pings.append((time.perf_counter() - start) * 1000)
+                response.close()
             except Exception:
                 pass
 
@@ -70,10 +116,11 @@ class SpeedTestBackend:
                 break
             try:
                 start = time.perf_counter()
-                r = session.get(url, timeout=3)
-                if r.status_code == 200:
+                response = session.get(url, timeout=3)
+                if response.status_code == 200:
                     ms = (time.perf_counter() - start) * 1000
                     pings.append(ms)
+                response.close()
             except Exception:
                 pass
 
@@ -119,8 +166,8 @@ class SpeedTestBackend:
                 if elapsed >= duration:
                     break
                 try:
-                    with session.get(url, stream=True, timeout=30) as r:
-                        for chunk in r.iter_content(chunk_size=65536):
+                    with session.get(url, timeout=30) as response:
+                        for chunk in response.iter_content(chunk_size=65536):
                             if self.cancel_test or time.perf_counter() - start_time >= duration:
                                 break
                             if chunk:
@@ -169,9 +216,10 @@ class SpeedTestBackend:
                 if elapsed >= duration:
                     break
                 try:
-                    r = session.post(url, data=payload, timeout=30)
-                    if r.status_code == 200:
+                    response = session.post(url, data=payload, timeout=30)
+                    if response.status_code == 200:
                         total_bytes[idx] += len(payload)
+                    response.close()
                 except Exception:
                     time.sleep(0.2)
 

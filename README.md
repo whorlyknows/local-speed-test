@@ -19,7 +19,6 @@ Requirements:
 
 - Python 3.10+
 - `customtkinter`
-- `requests`
 
 Install the Python packages:
 
